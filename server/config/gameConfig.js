@@ -1,0 +1,15 @@
+export const GAME_CONFIG = {
+
+    ROUND_DURATION: 60,
+
+    BET_LOCK_SECONDS: 5,
+
+    BIG_MULTIPLIER: 1.98,
+
+    SMALL_MULTIPLIER: 1.98,
+
+    NUMBER_MULTIPLIER: 9,
+
+    AUTO_MODE: true
+
+};
