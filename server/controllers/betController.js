@@ -10,7 +10,9 @@ export const placeBet = async (req, res) => {
 
         const { betType, betValue, amount } = req.body;
 
-        if (!betType || !betValue || !amount) {
+        const numericAmount = Number(amount);
+
+        if (!betType || !betValue || isNaN(numericAmount)) {
 
             return res.status(400).json({
 
@@ -22,13 +24,13 @@ export const placeBet = async (req, res) => {
 
         }
 
-        if (amount <= 0) {
+        if (numericAmount < 2) {
 
             return res.status(400).json({
 
                 success: false,
 
-                message: "Invalid Amount"
+                message: "Minimum Bet Amount is ₹2"
 
             });
 
@@ -88,7 +90,7 @@ export const placeBet = async (req, res) => {
 
         }
 
-        if (user.wallet < amount) {
+        if (user.wallet < numericAmount) {
 
             return res.status(400).json({
 
@@ -100,10 +102,15 @@ export const placeBet = async (req, res) => {
 
         }
 
-        user.wallet -= amount;
+        // Wallet Deduct
+        user.wallet -= numericAmount;
+
+        // Statistics
+        user.totalBet += numericAmount;
 
         await user.save();
-                const bet = await Bet.create({
+
+        const bet = await Bet.create({
 
             user: user._id,
 
@@ -115,7 +122,7 @@ export const placeBet = async (req, res) => {
 
             betValue,
 
-            amount
+            amount: numericAmount
 
         });
 
@@ -125,13 +132,13 @@ export const placeBet = async (req, res) => {
 
             type: "bet",
 
-            amount,
+            amount: numericAmount,
 
             description: `Bet placed on ${betType} (${betValue})`
 
         });
 
-        res.status(201).json({
+        return res.status(201).json({
 
             success: true,
 
@@ -147,7 +154,51 @@ export const placeBet = async (req, res) => {
 
         console.log(error);
 
-        res.status(500).json({
+        return res.status(500).json({
+
+            success: false,
+
+            message: "Server Error"
+
+        });
+
+    }
+
+};
+
+export const getBetHistory = async (req, res) => {
+
+    try {
+
+        const bets = await Bet.find({
+
+            user: req.user.id
+
+        })
+
+        .sort({
+
+            createdAt: -1
+
+        });
+
+        return res.status(200).json({
+
+            success: true,
+
+            count: bets.length,
+
+            bets
+
+        });
+
+    }
+
+    catch (error) {
+
+        console.log(error);
+
+        return res.status(500).json({
 
             success: false,
 

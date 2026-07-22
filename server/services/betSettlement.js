@@ -2,6 +2,7 @@ import Bet from "../models/Bet.js";
 import User from "../models/User.js";
 import Transaction from "../models/Transaction.js";
 import GameSetting from "../models/GameSetting.js";
+import { getIO } from "../socket.js";
 
 const getColor = (number) => {
 
@@ -37,15 +38,20 @@ export const settleRound = async (round) => {
 
         const resultColor = getColor(resultNumber);
 
-        const resultBigSmall = resultNumber >= 5 ? "Big" : "Small";
+        const resultBigSmall =
+            resultNumber >= 5 ? "Big" : "Small";
 
         const bets = await Bet.find({
 
             round: round._id,
 
-            result: "pending"
+            result: "pending",
 
         });
+
+        console.log("========== ROUND ==========");
+        console.log(round.roundId);
+        console.log(bets);
 
         for (const bet of bets) {
 
@@ -82,7 +88,9 @@ export const settleRound = async (round) => {
 
                     isWinner = true;
 
-                    winAmount = bet.amount * bigMultiplier;
+                    winAmount = Math.round(
+                        bet.amount * bigMultiplier
+                    );
 
                 }
 
@@ -100,9 +108,13 @@ export const settleRound = async (round) => {
 
                     bet.betValue === "Green" &&
 
-                    (resultColor === "Green" ||
+                    (
 
-                        resultColor === "GreenViolet")
+                        resultColor === "Green" ||
+
+                        resultColor === "GreenViolet"
+
+                    )
 
                 ) {
 
@@ -124,9 +136,13 @@ export const settleRound = async (round) => {
 
                     bet.betValue === "Red" &&
 
-                    (resultColor === "Red" ||
+                    (
 
-                        resultColor === "RedViolet")
+                        resultColor === "Red" ||
+
+                        resultColor === "RedViolet"
+
+                    )
 
                 ) {
 
@@ -141,26 +157,34 @@ export const settleRound = async (round) => {
                             : bet.amount * colorMultiplier;
 
                 }
-
-                // VIOLET
+                                // VIOLET
 
                 else if (
 
                     bet.betValue === "Violet" &&
 
-                    (resultNumber === 0 ||
+                    (
 
-                        resultNumber === 5)
+                        resultNumber === 0 ||
+
+                        resultNumber === 5
+
+                    )
 
                 ) {
 
                     isWinner = true;
 
-                    winAmount = bet.amount * violetMultiplier;
+                    winAmount =
+                        bet.amount * violetMultiplier;
 
                 }
 
             }
+
+            // ===========================
+            // SETTLEMENT
+            // ===========================
 
             if (isWinner) {
 
@@ -171,7 +195,8 @@ export const settleRound = async (round) => {
                 user.wallet += winAmount;
 
                 user.totalWin += winAmount;
-                                await Transaction.create({
+
+                await Transaction.create({
 
                     user: user._id,
 
@@ -179,7 +204,19 @@ export const settleRound = async (round) => {
 
                     amount: winAmount,
 
-                    description: `Win Amount For Round ${round.roundId}`
+                    description: `Win Amount For Round ${round.roundId}`,
+
+                });
+
+                // 🔥 Winner Socket Event
+
+                getIO().emit(`win_${user._id}`, {
+
+                    amount: winAmount,
+
+                    wallet: user.wallet,
+
+                    period: round.roundId,
 
                 });
 
@@ -200,14 +237,18 @@ export const settleRound = async (round) => {
             await bet.save();
 
         }
-
-        console.log(`Settlement Completed : ${round.roundId}`);
+                console.log(
+            `Settlement Completed : ${round.roundId}`
+        );
 
     }
 
     catch (error) {
 
-        console.log("Settlement Error :", error);
+        console.log(
+            "Settlement Error :",
+            error
+        );
 
     }
 

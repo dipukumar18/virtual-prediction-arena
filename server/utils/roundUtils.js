@@ -1,77 +1,65 @@
 import GameRound from "../models/GameRound.js";
 import GameSetting from "../models/GameSetting.js";
+import {
+    getCurrentRoundNumber,
+    getRoundTimes,
+} from "./timeUtils.js";
 
 export const createNewRound = async () => {
-
-    // Running ya Waiting Manual round already ho to wahi return karo
-    const activeRound = await GameRound.findOne({
-        status: {
-            $in: ["running", "waiting_manual"]
-        }
-    });
-
-    if (activeRound) {
-        return activeRound;
-    }
 
     const settings = await GameSetting.findOne();
 
     const roundDuration = settings?.roundDuration || 60;
 
-    let round;
+    // Current Time ke hisab se Round Number
+    const roundId = getCurrentRoundNumber();
 
-    while (true) {
+    // Agar ye round already exist karta hai to wahi return karo
+    const existingRound = await GameRound.findOne({ roundId });
 
-        const lastRound = await GameRound.findOne().sort({
-            roundId: -1
-        });
+    if (existingRound) {
 
-        const nextRoundId = lastRound
-            ? lastRound.roundId + 1
-            : 202607070001;
+        // Agar waiting_manual me atka hua hai aur Auto Mode ON hai
+        if (
+            existingRound.status === "waiting_manual" &&
+            settings?.autoMode === true
+        ) {
 
-        try {
+            existingRound.status = "running";
 
-            round = await GameRound.create({
-
-                roundId: nextRoundId,
-
-                status: "running",
-
-                startTime: new Date(),
-
-                endTime: new Date(
-                    Date.now() + roundDuration * 1000
-                ),
-
-                totalBetAmount: 0,
-
-                result: null,
-
-                bigSmall: null,
-
-                isSettled: false,
-
-                resultDeclaredAt: null
-
-            });
-
-            break;
-
-        } catch (err) {
-
-            // Agar duplicate roundId mila to dubara try karo
-            if (err.code === 11000) {
-
-                continue;
-
-            }
-
-            throw err;
+            await existingRound.save();
 
         }
 
+        return existingRound;
+
     }
+
+    // Start Time & End Time
+    const { startTime, endTime } = getRoundTimes(roundDuration);
+
+    // New Round Create
+    const round = await GameRound.create({
+
+        roundId,
+
+        status: "running",
+
+        startTime,
+
+        endTime,
+
+        result: null,
+
+        bigSmall: null,
+
+        totalBetAmount: 0,
+
+        isSettled: false,
+
+        resultDeclaredAt: null,
+
+    });
 
     return round;
 

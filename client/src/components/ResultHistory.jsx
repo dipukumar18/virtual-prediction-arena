@@ -1,127 +1,165 @@
+import { useEffect, useState } from "react";
+import API from "../services/api";
+import socket from "../services/socket";
+
 function ResultHistory() {
-  const results = [
-    {
-      period: "20260705001",
-      number: 8,
-      prediction: "BIG",
-      time: "10:30 PM",
-    },
-    {
-      period: "20260705002",
-      number: 3,
-      prediction: "SMALL",
-      time: "10:31 PM",
-    },
-    {
-      period: "20260705003",
-      number: 0,
-      prediction: "BIG",
-      time: "10:32 PM",
-    },
-    {
-      period: "20260705004",
-      number: 6,
-      prediction: "SMALL",
-      time: "10:33 PM",
-    },
-    {
-      period: "20260705005",
-      number: 5,
-      prediction: "BIG",
-      time: "10:34 PM",
-    },
-  ];
 
-  return (
-    <section className="mt-8">
+  const [history, setHistory] = useState([]);
 
-      <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6">
+  const fetchHistory = async () => {
 
-        <h2 className="text-2xl font-bold text-white mb-6">
-          Recent Results
-        </h2>
+    try {
 
-        <div className="overflow-x-auto">
+      const token = localStorage.getItem("token");
 
-          <table className="w-full">
+      const res = await API.get(
+        "/game/result-history",
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
 
-            <thead>
+      setHistory(res.data.history);
 
-              <tr className="border-b border-slate-700">
+    } catch (error) {
 
-                <th className="text-left py-4 text-slate-400">
-                  Period
-                </th>
+      console.log(error);
 
-                <th className="text-center py-4 text-slate-400">
-                  Number
-                </th>
+    }
 
-                <th className="text-center py-4 text-slate-400">
-                  Result
-                </th>
+  };
 
-                <th className="text-right py-4 text-slate-400">
-                  Time
-                </th>
+  useEffect(() => {
+
+    fetchHistory();
+
+  }, []);
+
+  useEffect(() => {
+
+    socket.on("resultDeclared", () => {
+
+      fetchHistory();
+
+    });
+
+    return () => {
+
+      socket.off("resultDeclared");
+
+    };
+
+  }, []);
+    return (
+
+    <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6">
+
+      <h2 className="text-2xl font-bold text-white">
+
+        Result History
+
+      </h2>
+
+      <div className="mt-6 overflow-x-auto">
+
+        <table className="w-full">
+
+          <thead>
+
+            <tr className="text-slate-400 border-b border-slate-700">
+
+              <th className="text-left py-3">Period</th>
+
+              <th className="text-center py-3">Number</th>
+
+              <th className="text-center py-3">Size</th>
+
+            </tr>
+
+          </thead>
+
+          <tbody>
+
+            {history.length === 0 ? (
+
+              <tr>
+
+                <td
+                  colSpan="3"
+                  className="text-center py-8 text-slate-500"
+                >
+
+                  No Result Found
+
+                </td>
 
               </tr>
 
-            </thead>
+            ) : (
 
-            <tbody>
-
-              {results.map((item) => (
+              history.map((item) => (
 
                 <tr
-                  key={item.period}
-                  className="border-b border-slate-800 hover:bg-slate-800 duration-300"
+                  key={item._id}
+                  className="border-b border-slate-800 hover:bg-slate-800/50"
                 >
 
-                  <td className="py-5">
-                    {item.period}
-                  </td>
+                  <td className="py-4">
 
-                  <td className="text-center">
-
-                    <span className="bg-violet-600 w-10 h-10 rounded-full inline-flex items-center justify-center font-bold">
-                      {item.number}
-                    </span>
+                    {item.roundId}
 
                   </td>
 
-                  <td className="text-center">
+                  <td className="text-center py-4">
 
                     <span
-                      className={`px-4 py-2 rounded-full text-sm font-bold ${
-                        item.prediction === "BIG"
+                      className={`inline-flex h-10 w-10 items-center justify-center rounded-full font-bold text-white ${
+                        item.result >= 5
                           ? "bg-green-600"
-                          : "bg-red-600"
+                          : "bg-blue-600"
                       }`}
                     >
-                      {item.prediction}
+
+                      {item.result}
+
                     </span>
 
                   </td>
 
-                  <td className="text-right text-slate-400">
-                    {item.time}
+                  <td className="text-center py-4">
+
+                    <span
+                      className={`font-bold ${
+                        item.bigSmall === "Big"
+                          ? "text-green-400"
+                          : "text-blue-400"
+                      }`}
+                    >
+
+                      {item.bigSmall}
+
+                    </span>
+
                   </td>
 
                 </tr>
 
-              ))}
+              ))
 
-            </tbody>
+            )}
 
-          </table>
+          </tbody>
 
-        </div>
+        </table>
 
       </div>
+              </div>
 
-    </section>
+
   );
+
 }
 
 export default ResultHistory;

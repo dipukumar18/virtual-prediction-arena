@@ -2,16 +2,25 @@ function NumberGrid({
   selected,
   setSelected,
   setOpen,
+  seconds,
 }) {
 
-  const numbers = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+  const numbers = [0,1,2,3,4,5,6,7,8,9];
+
+  const isLocked = seconds <= 5;
 
   const handleClick = (number) => {
+
+    if (isLocked) return;
+
     setSelected(number);
+
     setOpen(true);
+
   };
 
   return (
+
     <section className="mt-8">
 
       <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6">
@@ -26,11 +35,13 @@ function NumberGrid({
 
             <button
               key={number}
+              disabled={isLocked}
               onClick={() => handleClick(number)}
-              className={`aspect-square rounded-2xl text-2xl font-bold transition-all duration-300 border-2
-
+              className={`aspect-square rounded-2xl text-2xl font-bold border-2 transition-all duration-300
               ${
-                selected === number
+                isLocked
+                  ? "bg-slate-700 border-slate-600 cursor-not-allowed opacity-60"
+                  : selected === number
                   ? "bg-violet-600 border-violet-400 scale-110"
                   : "bg-slate-800 border-slate-700 hover:bg-violet-500 hover:scale-105"
               }`}
@@ -45,7 +56,9 @@ function NumberGrid({
       </div>
 
     </section>
+
   );
+
 }
 
 export default NumberGrid;

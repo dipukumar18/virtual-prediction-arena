@@ -1,67 +1,124 @@
+import { useEffect, useRef, useState } from "react";
+import toast from "react-hot-toast";
+import API from "../services/api";
+
 function BetHistory() {
-  const bets = [
-    {
-      period: "20260705001",
-      selection: "BIG",
-      amount: 100,
-      status: "Won",
-    },
-    {
-      period: "20260705002",
-      selection: "7",
-      amount: 500,
-      status: "Lost",
-    },
-    {
-      period: "20260705003",
-      selection: "SMALL",
-      amount: 200,
-      status: "Pending",
-    },
-    {
-      period: "20260705004",
-      selection: "2",
-      amount: 1000,
-      status: "Won",
-    },
-    {
-      period: "20260705005",
-      selection: "BIG",
-      amount: 50,
-      status: "Lost",
-    },
-  ];
+
+  const [bets, setBets] = useState([]);
+
+  const previousResults = useRef({});
+
+  useEffect(() => {
+
+    const getHistory = async () => {
+
+      try {
+
+        const token = localStorage.getItem("token");
+
+        const res = await API.get("/bet/history", {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        });
+
+        const data = res.data.bets;
+
+        data.forEach((bet) => {
+
+          const oldResult = previousResults.current[bet._id];
+
+          if (oldResult === undefined) {
+
+            previousResults.current[bet._id] = bet.result;
+
+            return;
+
+          }
+
+          if (
+            oldResult === "pending" &&
+            bet.result !== "pending"
+          ) {
+
+            if (bet.result === "win") {
+
+              toast.success(
+                `🎉 Congratulations! You Won ₹${bet.winAmount}`
+              );
+
+            } else {
+
+              toast.error(
+                `😔 Better Luck Next Time`
+              );
+
+            }
+
+          }
+
+          previousResults.current[bet._id] = bet.result;
+
+        });
+
+        setBets(data);
+
+      } catch (error) {
+
+        console.log(error);
+
+      }
+
+    };
+
+    getHistory();
+
+    const interval = setInterval(getHistory, 2000);
+
+    return () => clearInterval(interval);
+
+  }, []);
 
   return (
+
     <section className="mt-8">
 
-      <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6">
+      <div className="rounded-3xl border border-slate-800 bg-slate-900 p-6">
 
-        <h2 className="text-2xl font-bold text-white mb-6">
+        <h2 className="mb-6 text-2xl font-bold text-white">
+
           My Bet History
+
         </h2>
 
         <div className="overflow-x-auto">
 
           <table className="w-full">
-
             <thead>
 
               <tr className="border-b border-slate-700">
 
-                <th className="text-left py-4 text-slate-400">
+                <th className="py-4 text-left text-slate-400">
                   Period
                 </th>
 
-                <th className="text-center py-4 text-slate-400">
+                <th className="py-4 text-center text-slate-400">
+                  Type
+                </th>
+
+                <th className="py-4 text-center text-slate-400">
                   Selection
                 </th>
 
-                <th className="text-center py-4 text-slate-400">
-                  Amount
+                <th className="py-4 text-center text-slate-400">
+                  Bet
                 </th>
 
-                <th className="text-right py-4 text-slate-400">
+                <th className="py-4 text-center text-slate-400">
+                  Win
+                </th>
+
+                <th className="py-4 text-right text-slate-400">
                   Status
                 </th>
 
@@ -71,45 +128,88 @@ function BetHistory() {
 
             <tbody>
 
-              {bets.map((bet) => (
+              {bets.length === 0 ? (
 
-                <tr
-                  key={bet.period}
-                  className="border-b border-slate-800 hover:bg-slate-800 duration-300"
-                >
+                <tr>
 
-                  <td className="py-5">
-                    {bet.period}
-                  </td>
-
-                  <td className="text-center font-bold text-violet-400">
-                    {bet.selection}
-                  </td>
-
-                  <td className="text-center text-yellow-400 font-bold">
-                    ₹{bet.amount}
-                  </td>
-
-                  <td className="text-right">
-
-                    <span
-                      className={`px-4 py-2 rounded-full text-sm font-bold
-                      ${
-                        bet.status === "Won"
-                          ? "bg-green-600"
-                          : bet.status === "Lost"
-                          ? "bg-red-600"
-                          : "bg-yellow-500 text-black"
-                      }`}
-                    >
-                      {bet.status}
-                    </span>
-
+                  <td
+                    colSpan="6"
+                    className="py-10 text-center text-slate-400"
+                  >
+                    No Bets Found
                   </td>
 
                 </tr>
 
-              ))}
+              ) : (
+
+                bets.map((bet) => (
+
+                  <tr
+                    key={bet._id}
+                    className="border-b border-slate-800 transition hover:bg-slate-800"
+                  >
+
+                    <td className="py-5">
+                      {bet.period}
+                    </td>
+
+                    <td className="text-center">
+
+                      <span className="rounded-full bg-slate-800 px-3 py-1 text-sm">
+
+                        {bet.betType === "number"
+                          ? "Number"
+                          : bet.betType}
+
+                      </span>
+
+                    </td>
+
+                    <td className="text-center font-bold text-violet-400">
+
+                      {bet.betValue}
+
+                    </td>
+
+                    <td className="text-center font-bold text-yellow-400">
+
+                      ₹{bet.amount}
+
+                    </td>
+
+                    <td className="text-center font-bold text-green-400">
+
+                      {bet.result === "win"
+                        ? `₹${bet.winAmount || 0}`
+                        : "--"}
+
+                    </td>
+
+                    <td className="text-right">
+                                            <span
+                        className={`rounded-full px-4 py-2 text-sm font-bold ${
+                          bet.result === "win"
+                            ? "bg-green-600 text-white"
+                            : bet.result === "loss"
+                            ? "bg-red-600 text-white"
+                            : "bg-yellow-500 text-black"
+                        }`}
+                      >
+                        {bet.result === "pending"
+                          ? "Pending"
+                          : bet.result === "win"
+                          ? "Win"
+                          : "Loss"}
+                      </span>
+
+                    </td>
+
+                  </tr>
+
+                ))
+
+              )}
 
             </tbody>
 
@@ -120,7 +220,9 @@ function BetHistory() {
       </div>
 
     </section>
+
   );
+
 }
 
 export default BetHistory;

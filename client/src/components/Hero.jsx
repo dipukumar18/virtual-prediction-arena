@@ -45,7 +45,7 @@ function Hero() {
             to="/register"
             className="rounded-xl bg-violet-600 px-8 py-4 text-lg font-semibold hover:bg-violet-700 duration-300"
           >
-            Get Started
+            Register Now
           </Link>
 
           <Link
