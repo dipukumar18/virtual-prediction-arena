@@ -1,14 +1,16 @@
 import Transaction from "../models/Transaction.js";
 
 import User from "../models/User.js";
+import BankDetails from "../models/BankDetails.js";
+import { getIO, userRoom } from "../socket.js";
 
 export const depositRequest = async (req, res) => {
 
     try {
 
-        const { amount } = req.body;
+        const numericAmount = Number(req.body.amount);
 
-        if (!amount || amount <= 0) {
+        if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
 
             return res.status(400).json({
 
@@ -26,7 +28,7 @@ export const depositRequest = async (req, res) => {
 
             type: "deposit",
 
-            amount,
+            amount: numericAmount,
 
             status: "pending",
 
@@ -64,15 +66,16 @@ export const withdrawRequest = async (req, res) => {
 
     try {
 
-        const { amount } = req.body;
+        const numericAmount = Number(req.body.amount);
+        const { bankId } = req.body;
 
-        if (!amount || amount <= 0) {
+        if (!Number.isFinite(numericAmount) || numericAmount < 150) {
 
             return res.status(400).json({
 
                 success: false,
 
-                message: "Invalid Amount"
+                message: "Minimum withdrawal amount is ₹150"
 
             });
 
@@ -80,7 +83,16 @@ export const withdrawRequest = async (req, res) => {
 
         const user = await User.findById(req.user._id);
 
-        if (user.wallet < amount) {
+        const bank = bankId ? await BankDetails.findOne({ _id: bankId, user: req.user._id }) : null;
+
+        if (!bank) {
+            return res.status(400).json({
+                success: false,
+                message: "Select a saved bank account before withdrawing",
+            });
+        }
+
+        if (user.wallet < numericAmount) {
 
             return res.status(400).json({
 
@@ -91,18 +103,32 @@ export const withdrawRequest = async (req, res) => {
             });
 
         }
-                const transaction = await Transaction.create({
+        // Reserve funds while the withdrawal is waiting for admin review.
+        user.wallet -= numericAmount;
+        await user.save();
+
+        const transaction = await Transaction.create({
 
             user: req.user._id,
 
+            bankAccount: bank._id,
+
             type: "withdraw",
 
-            amount,
+            amount: numericAmount,
 
             status: "pending",
 
             description: "Withdraw Request"
 
+        });
+
+        getIO().to(userRoom(user._id)).emit("walletUpdated", {
+            wallet: user.wallet,
+            totalWin: user.totalWin,
+            totalLoss: user.totalLoss,
+            totalBet: user.totalBet,
+            reason: "withdraw_pending",
         });
 
         return res.status(201).json({

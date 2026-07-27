@@ -3,6 +3,12 @@ import { getAdminSummary } from "../services/adminSummary.js";
 import GameRound from "../models/GameRound.js";
 import { settleRound } from "../services/betSettlement.js";
 import { createNewRound } from "../utils/roundUtils.js";
+import { getIO } from "../socket.js";
+import Transaction from "../models/Transaction.js";
+import User from "../models/User.js";
+import Bet from "../models/Bet.js";
+import BankDetails from "../models/BankDetails.js";
+import { userRoom } from "../socket.js";
 
 export const getGameSettings = async (req, res) => {
     try {
@@ -124,9 +130,9 @@ export const declareManualResult = async (req, res) => {
 
     try {
 
-        const { number } = req.body;
+        const { number, bigSmall } = req.body;
 
-        if (number < 0 || number > 9) {
+        if (!Number.isInteger(Number(number)) || Number(number) < 0 || Number(number) > 9) {
 
             return res.status(400).json({
                 success: false,
@@ -135,43 +141,39 @@ export const declareManualResult = async (req, res) => {
 
         }
 
+        const derivedBigSmall = Number(number) >= 5 ? "Big" : "Small";
+        if (bigSmall && bigSmall !== derivedBigSmall) {
+            return res.status(400).json({
+                success: false,
+                message: `Number ${number} must use ${derivedBigSmall}`,
+            });
+        }
+
         const currentRound = await GameRound.findOne({
-            status: "waiting_manual",
+            status: { $in: ["running", "waiting_manual"] },
         });
 
         if (!currentRound) {
 
             return res.status(404).json({
                 success: false,
-                message: "No Waiting Manual Round Found",
+                message: "No active round found",
             });
 
         }
 
-        currentRound.result = number;
-        currentRound.bigSmall = number >= 5 ? "Big" : "Small";
-        currentRound.status = "completed";
-        currentRound.resultDeclaredAt = new Date();
+        if (new Date() >= new Date(currentRound.endTime)) {
+            return res.status(409).json({ success: false, message: "This round has ended; wait for the next round" });
+        }
+        currentRound.scheduledManualResult = { number: Number(number), bigSmall: derivedBigSmall, savedBy: req.user._id, savedAt: new Date() };
 
         await currentRound.save();
 
-        if (!currentRound.isSettled) {
-
-            await settleRound(currentRound);
-
-            currentRound.isSettled = true;
-
-            await currentRound.save();
-
-        }
-
-        const nextRound = await createNewRound();
-
         return res.status(200).json({
             success: true,
-            message: "Manual Result Declared Successfully",
-            result: number,
-            nextRound: nextRound.roundId,
+            message: "Manual result saved. You can edit it until this round ends.",
+            roundId: currentRound.roundId,
+            scheduledResult: currentRound.scheduledManualResult,
         });
 
     } catch (error) {
@@ -183,5 +185,76 @@ export const declareManualResult = async (req, res) => {
             message: "Server Error",
         });
 
+    }
+};
+
+export const getPaymentRequests = async (req, res) => {
+    try {
+        const { type, status = "pending" } = req.query;
+        if (!['deposit', 'withdraw'].includes(type)) {
+            return res.status(400).json({ success: false, message: "Payment type is required" });
+        }
+        const transactions = await Transaction.find({ type, status })
+            .populate("user", "fullName mobile wallet")
+            .sort({ createdAt: -1 });
+        return res.status(200).json({ success: true, transactions });
+    } catch (error) {
+        console.log(error);
+        return res.status(500).json({ success: false, message: "Server Error" });
+    }
+};
+
+export const getUsers = async (req, res) => {
+    try {
+        const search = String(req.query.search || "").trim();
+        const filter = search ? { $or: [{ fullName: { $regex: search, $options: "i" } }, { mobile: { $regex: search, $options: "i" } }] } : {};
+        const users = await User.find(filter).select("fullName mobile wallet role isBlocked active totalBet totalWin totalLoss lastLogin createdAt").sort({ createdAt: -1 }).limit(100);
+        return res.json({ success: true, users });
+    } catch (error) {
+        return res.status(500).json({ success: false, message: "Unable to load users" });
+    }
+};
+
+export const getUserDetails = async (req, res) => {
+    try {
+        const user = await User.findById(req.params.userId).select("-password");
+        if (!user) return res.status(404).json({ success: false, message: "User not found" });
+        const [transactions, bets, banks] = await Promise.all([
+            Transaction.find({ user: user._id }).sort({ createdAt: -1 }).limit(30),
+            Bet.find({ user: user._id }).sort({ createdAt: -1 }).limit(30),
+            BankDetails.find({ user: user._id }).select("accountLabel accountHolderName bankName accountNumber ifscCode upiId isDefault isVerified"),
+        ]);
+        return res.json({ success: true, user, transactions, bets, banks });
+    } catch (error) {
+        return res.status(400).json({ success: false, message: "Unable to load user details" });
+    }
+};
+
+export const updatePaymentRequest = async (req, res) => {
+    try {
+        const { status } = req.body;
+        if (!['approved', 'rejected'].includes(status)) {
+            return res.status(400).json({ success: false, message: "Invalid payment status" });
+        }
+        const transaction = await Transaction.findById(req.params.transactionId);
+        if (!transaction || transaction.status !== 'pending') {
+            return res.status(404).json({ success: false, message: "Pending payment request not found" });
+        }
+        const user = await User.findById(transaction.user);
+        if (!user) return res.status(404).json({ success: false, message: "User not found" });
+
+        transaction.status = status;
+        if (transaction.type === 'deposit' && status === 'approved') user.wallet += transaction.amount;
+        if (transaction.type === 'withdraw' && status === 'rejected') user.wallet += transaction.amount;
+
+        await Promise.all([transaction.save(), user.save()]);
+        getIO().to(userRoom(user._id)).emit("walletUpdated", {
+            wallet: user.wallet, totalWin: user.totalWin, totalLoss: user.totalLoss, totalBet: user.totalBet,
+            reason: `${transaction.type}_${status}`,
+        });
+        return res.status(200).json({ success: true, message: `Request ${status}`, transaction });
+    } catch (error) {
+        console.log(error);
+        return res.status(500).json({ success: false, message: "Server Error" });
     }
 };

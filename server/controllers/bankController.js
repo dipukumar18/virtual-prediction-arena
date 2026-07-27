@@ -15,6 +15,8 @@ export const addBankDetails = async (req, res) => {
       accountNumber,
       ifscCode,
       upiId,
+      accountLabel,
+      bankId,
 
     } = req.body;
 
@@ -35,11 +37,7 @@ export const addBankDetails = async (req, res) => {
 
     }
 
-    const existing = await BankDetails.findOne({
-
-      user: req.user._id,
-
-    });
+    const existing = bankId ? await BankDetails.findOne({ _id: bankId, user: req.user._id }) : null;
 
     if (existing) {
 
@@ -78,6 +76,11 @@ export const addBankDetails = async (req, res) => {
 
     }
 
+    const bankCount = await BankDetails.countDocuments({ user: req.user._id });
+    if (bankCount >= 5) {
+      return res.status(400).json({ success: false, message: "You can save up to five bank accounts" });
+    }
+
     const bank = await BankDetails.create({
 
       user: req.user._id,
@@ -91,6 +94,10 @@ export const addBankDetails = async (req, res) => {
       ifscCode,
 
       upiId,
+
+      accountLabel: accountLabel || `Bank account ${bankCount + 1}`,
+
+      isDefault: bankCount === 0,
 
       canEdit: false,
 
@@ -130,17 +137,16 @@ export const getBankDetails = async (req, res) => {
 
   try {
 
-    const bank = await BankDetails.findOne({
-
-      user: req.user._id,
-
-    });
+    const banks = await BankDetails.find({ user: req.user._id }).sort({ isDefault: -1, createdAt: -1 });
+    const bank = banks[0] || null;
 
     return res.status(200).json({
 
       success: true,
 
       bank,
+
+      banks,
 
     });
 

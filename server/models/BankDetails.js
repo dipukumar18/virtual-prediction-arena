@@ -12,8 +12,18 @@ const bankDetailsSchema = new mongoose.Schema(
 
       required: true,
 
-      unique: true,
 
+    },
+
+    accountLabel: {
+      type: String,
+      default: "Bank account",
+      trim: true,
+    },
+
+    isDefault: {
+      type: Boolean,
+      default: false,
     },
 
     accountHolderName: {
@@ -81,6 +91,8 @@ const bankDetailsSchema = new mongoose.Schema(
   }
 
 );
+
+bankDetailsSchema.index({ user: 1, accountNumber: 1 }, { unique: true });
 
 const BankDetails = mongoose.model(
   "BankDetails",

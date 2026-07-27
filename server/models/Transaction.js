@@ -14,6 +14,12 @@ const transactionSchema = new mongoose.Schema(
 
         },
 
+        bankAccount: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "BankDetails",
+            default: null,
+        },
+
         type: {
 
             type: String,
@@ -25,6 +31,8 @@ const transactionSchema = new mongoose.Schema(
                 "withdraw",
 
                 "bet",
+
+                "loss",
 
                 "win",
 

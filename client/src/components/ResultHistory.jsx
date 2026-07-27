@@ -118,7 +118,7 @@ function ResultHistory() {
                       className={`inline-flex h-10 w-10 items-center justify-center rounded-full font-bold text-white ${
                         item.result >= 5
                           ? "bg-green-600"
-                          : "bg-blue-600"
+                          : "bg-red-600"
                       }`}
                     >
 
@@ -134,7 +134,7 @@ function ResultHistory() {
                       className={`font-bold ${
                         item.bigSmall === "Big"
                           ? "text-green-400"
-                          : "text-blue-400"
+                          : "text-red-400"
                       }`}
                     >
 

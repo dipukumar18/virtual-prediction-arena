@@ -113,6 +113,11 @@ function BetModal({
 
         betValue = String(selected);
 
+      } else if (["Green", "Red", "Violet"].includes(selected)) {
+
+        betType = "color";
+        betValue = selected;
+
       } else {
 
         betType = "bigSmall";

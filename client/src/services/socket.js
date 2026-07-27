@@ -1,19 +1,20 @@
-let io = null;
+import { io } from "socket.io-client";
 
-export const setIO = (socketInstance) => {
+const socket = io(import.meta.env.VITE_SOCKET_URL || "http://localhost:5000", {
+  autoConnect: false,
+  transports: ["websocket", "polling"],
+});
 
-  io = socketInstance;
+export const connectSocket = () => {
+  const token = localStorage.getItem("token");
 
+  if (!token) return;
+
+  socket.auth = { token };
+
+  if (!socket.connected) socket.connect();
 };
 
-export const getIO = () => {
+export const disconnectSocket = () => socket.disconnect();
 
-  if (!io) {
-
-    throw new Error("Socket.IO Not Initialized");
-
-  }
-
-  return io;
-
-};
+export default socket;

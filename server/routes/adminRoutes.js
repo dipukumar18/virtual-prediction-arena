@@ -4,7 +4,11 @@ import {
     getGameSettings,
     updateGameSettings,
     adminDashboard,
-    declareManualResult
+    declareManualResult,
+    getPaymentRequests,
+    updatePaymentRequest,
+    getUsers,
+    getUserDetails
 } from "../controllers/adminController.js";
 
 import { protect, adminOnly } from "../middleware/authMiddleware.js";
@@ -41,5 +45,10 @@ router.put(
     adminOnly,
     updateGameSettings
 );
+
+router.get("/payments", protect, adminOnly, getPaymentRequests);
+router.patch("/payments/:transactionId", protect, adminOnly, updatePaymentRequest);
+router.get("/users", protect, adminOnly, getUsers);
+router.get("/users/:userId", protect, adminOnly, getUserDetails);
 
 export default router;

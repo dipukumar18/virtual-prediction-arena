@@ -1,57 +1,26 @@
-function AdminDashboard() {
-  return (
+import { useCallback, useEffect, useState } from "react";
+import toast from "react-hot-toast";
+import API from "../../services/api";
 
-    <div>
+const authConfig = () => ({ headers: { Authorization: `Bearer ${localStorage.getItem("token")}` } });
+const money = (value) => `Rs. ${Number(value || 0).toLocaleString("en-IN")}`;
 
-      <h1 className="text-4xl font-bold">
-        Dashboard
-      </h1>
-
-      <p className="text-slate-400 mt-2">
-        Welcome Admin 👋
-      </p>
-
-      <div className="grid lg:grid-cols-4 md:grid-cols-2 gap-6 mt-10">
-
-        <div className="bg-slate-900 rounded-2xl p-6">
-          <p className="text-slate-400">Total Users</p>
-          <h2 className="text-4xl font-bold mt-3">
-            0
-          </h2>
-        </div>
-
-        <div className="bg-slate-900 rounded-2xl p-6">
-          <p className="text-slate-400">
-            Running Round
-          </p>
-          <h2 className="text-4xl font-bold mt-3">
-            --
-          </h2>
-        </div>
-
-        <div className="bg-slate-900 rounded-2xl p-6">
-          <p className="text-slate-400">
-            Today's Bets
-          </p>
-          <h2 className="text-4xl font-bold mt-3">
-            ₹0
-          </h2>
-        </div>
-
-        <div className="bg-slate-900 rounded-2xl p-6">
-          <p className="text-slate-400">
-            Profit
-          </p>
-          <h2 className="text-4xl font-bold mt-3 text-green-400">
-            ₹0
-          </h2>
-        </div>
-
-      </div>
-
-    </div>
-
-  );
+export default function AdminDashboard() {
+  const [dashboard, setDashboard] = useState(null);
+  const [settings, setSettings] = useState(null);
+  const [manualNumber, setManualNumber] = useState(0);
+  const [saving, setSaving] = useState(false);
+  const manualBigSmall = manualNumber >= 5 ? "Big" : "Small";
+  const load = useCallback(async () => { try { const [summary, config] = await Promise.all([API.get("/admin/dashboard", authConfig()), API.get("/admin/settings", authConfig())]); setDashboard(summary.data); setSettings(config.data.settings); } catch (error) { toast.error(error.response?.data?.message || "Unable to load admin data"); } }, []);
+  useEffect(() => { load(); }, [load]);
+  const saveSettings = async (changes) => { if (!settings) return; setSaving(true); try { const response = await API.put("/admin/settings", { ...settings, ...changes }, authConfig()); setSettings(response.data.settings); toast.success("Game settings saved"); } catch (error) { toast.error(error.response?.data?.message || "Unable to save settings"); } finally { setSaving(false); } };
+  const saveManualResult = async () => { setSaving(true); try { const response = await API.post("/admin/manual-result", { number: manualNumber, bigSmall: manualBigSmall }, authConfig()); toast.success(response.data.message); load(); } catch (error) { toast.error(error.response?.data?.message || "Unable to save result"); } finally { setSaving(false); } };
+  const summary = dashboard?.summary;
+  const stats = [["Total users", summary?.totalUsers, "text-blue-400"], ["Round collection", money(summary?.totalCollection), "text-yellow-300"], ["Estimated profit", money(summary?.estimatedProfit), "text-green-400"], ["Active period", dashboard?.currentRound?.roundId || "-", "text-violet-300"]];
+  const scheduled = dashboard?.currentRound?.scheduledManualResult;
+  return <div className="mx-auto max-w-7xl"><div className="flex flex-wrap items-end justify-between gap-4"><div><h1 className="text-4xl font-bold">Game control center</h1><p className="mt-2 text-slate-400">Live exposure, scheduled results, and payout configuration.</p></div><button onClick={load} className="rounded-xl border border-slate-700 px-4 py-2 font-semibold hover:bg-slate-800">Refresh</button></div>
+    <div className="mt-8 grid gap-5 sm:grid-cols-2 xl:grid-cols-4">{stats.map(([label, value, color]) => <section key={label} className="rounded-2xl border border-slate-800 bg-slate-900 p-5"><p className="text-sm text-slate-400">{label}</p><p className={`mt-3 text-3xl font-bold ${color}`}>{value ?? "-"}</p></section>)}</div>
+    <div className="mt-8 grid gap-6 xl:grid-cols-2"><section className="rounded-3xl border border-slate-800 bg-slate-900 p-6"><div className="flex items-center justify-between"><h2 className="text-2xl font-bold">Game settings</h2>{settings && <button disabled={saving} onClick={() => saveSettings({ autoMode: !settings.autoMode })} className={`rounded-full px-4 py-2 text-sm font-bold ${settings.autoMode ? "bg-green-500/20 text-green-300" : "bg-orange-500/20 text-orange-300"}`}>{settings.autoMode ? "Auto mode" : "Manual fallback"}</button>}</div><p className="mt-2 text-sm text-slate-400">A scheduled admin result always takes priority at round end. Manual fallback is used only when no result is scheduled.</p>{settings && <div className="mt-6 grid gap-4 sm:grid-cols-2">{[["Round duration (seconds)", "roundDuration"], ["Bet lock (seconds)", "betLockSeconds"], ["Big payout multiplier", "bigMultiplier"], ["Number payout multiplier", "numberMultiplier"]].map(([label, key]) => <label key={key} className="text-sm text-slate-400">{label}<input type="number" min="0" step="0.01" value={settings[key]} onChange={(e) => setSettings({ ...settings, [key]: Number(e.target.value) })} onBlur={() => saveSettings({})} className="mt-2 w-full rounded-xl border border-slate-700 bg-slate-800 p-3 text-white outline-none focus:border-violet-500" /></label>)}</div>}</section>
+      <section className="rounded-3xl border border-slate-800 bg-slate-900 p-6"><h2 className="text-2xl font-bold">Scheduled manual result</h2><p className="mt-2 text-slate-400">Save a result during the live round. You may replace it up to the round end; then the engine automatically declares and settles the saved result.</p><div className="mt-6 grid grid-cols-5 gap-3">{Array.from({ length: 10 }, (_, number) => <button key={number} onClick={() => setManualNumber(number)} className={`rounded-xl py-3 text-lg font-bold ${manualNumber === number ? "bg-violet-600" : "bg-slate-800 hover:bg-slate-700"}`}>{number}</button>)}</div><div className="mt-5 rounded-xl bg-slate-800 p-4 text-center"><p className="text-sm text-slate-400">Derived result group</p><p className={`mt-1 text-xl font-bold ${manualBigSmall === "Big" ? "text-green-400" : "text-red-400"}`}>{manualBigSmall}</p></div>{Number.isInteger(scheduled?.number) && <p className="mt-4 rounded-xl bg-amber-500/10 p-3 text-sm text-amber-200">Saved result: {scheduled.number} - {scheduled.bigSmall}. Save again to replace it.</p>}<button disabled={saving} onClick={saveManualResult} className="mt-6 w-full rounded-xl bg-orange-500 py-4 font-bold text-slate-950 disabled:opacity-40">Save {manualNumber} - {manualBigSmall} for this round</button></section></div>
+  </div>;
 }
-
-export default AdminDashboard;

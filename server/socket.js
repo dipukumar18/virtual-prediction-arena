@@ -1,5 +1,3 @@
-
-
 let io;
 
 export const setIO = (socketIO) => {
@@ -7,9 +5,9 @@ export const setIO = (socketIO) => {
 };
 
 export const getIO = () => {
-  if (!io) {
-    throw new Error("Socket.io not initialized");
-  }
+  if (!io) throw new Error("Socket.io not initialized");
 
   return io;
 };
+
+export const userRoom = (userId) => `user:${userId}`;

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import API from "../services/api";
+import socket, { connectSocket } from "../services/socket";
 
 function BetHistory() {
 
@@ -73,9 +74,14 @@ function BetHistory() {
 
     getHistory();
 
-    const interval = setInterval(getHistory, 2000);
+    connectSocket();
+    socket.on("resultDeclared", getHistory);
+    socket.on("winner", getHistory);
 
-    return () => clearInterval(interval);
+    return () => {
+      socket.off("resultDeclared", getHistory);
+      socket.off("winner", getHistory);
+    };
 
   }, []);
 

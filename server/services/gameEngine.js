@@ -63,34 +63,38 @@ export const startGameEngine = async () => {
 
       }
 
-      if (currentRound.status === "waiting_manual") {
-        return;
-      }
-
       const now = new Date();
 
       const remainingSeconds = Math.floor(
         (new Date(currentRound.endTime) - now) / 1000
       );
 
+      const settings = await GameSetting.findOne();
+      const scheduled = currentRound.scheduledManualResult;
+
+      // Saved admin results wait until the normal round end. In manual mode,
+      // an unsaved result falls back to random in the final four seconds so the game never freezes.
       if (remainingSeconds > 0) {
-        return;
+        const hasScheduledResult = Number.isInteger(scheduled?.number) && ["Big", "Small"].includes(scheduled.bigSmall);
+        const manualFallbackDue = settings?.autoMode === false && remainingSeconds <= 4;
+        if (hasScheduledResult || !manualFallbackDue) return;
       }
 
-      const settings = await GameSetting.findOne();
-
-      if (settings && settings.autoMode === false) {
-
-        currentRound.status = "waiting_manual";
-
+      if (Number.isInteger(scheduled?.number) && ["Big", "Small"].includes(scheduled.bigSmall)) {
+        currentRound.result = scheduled.number;
+        currentRound.bigSmall = scheduled.bigSmall;
+        currentRound.status = "completed";
+        currentRound.resultDeclaredAt = new Date();
         await currentRound.save();
-
-        console.log(
-          `Round ${currentRound.roundId} Waiting For Manual Result`
-        );
-
+        getIO().emit("resultDeclared", { roundId: currentRound.roundId, number: currentRound.result, bigSmall: currentRound.bigSmall, source: "scheduled_manual" });
+        if (!currentRound.isSettled) {
+          await settleRound(currentRound);
+          currentRound.isSettled = true;
+          await currentRound.save();
+        }
+        currentRound = await createNewRound();
+        getIO().emit("newRound", { roundId: currentRound.roundId, endTime: currentRound.endTime });
         return;
-
       }
 
       // Generate Result

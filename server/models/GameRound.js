@@ -49,6 +49,13 @@ const gameRoundSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+
+    scheduledManualResult: {
+      number: { type: Number, min: 0, max: 9, default: null },
+      bigSmall: { type: String, enum: ["Big", "Small", null], default: null },
+      savedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
+      savedAt: { type: Date, default: null },
+    },
   },
   {
     timestamps: true,

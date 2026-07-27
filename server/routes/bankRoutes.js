@@ -23,4 +23,6 @@ router.get(
   getBankDetails
 );
 
+router.get("/accounts", protect, getBankDetails);
+
 export default router;

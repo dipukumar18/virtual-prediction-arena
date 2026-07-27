@@ -1,6 +1,7 @@
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import User from "../models/User.js";
+import Notification from "../models/Notification.js";
 
 // Generate Unique Referral Code
 const generateReferralCode = async () => {
@@ -116,6 +117,13 @@ export const registerUser = async (req, res) => {
 
     });
 
+    await Notification.create({
+      user: user._id,
+      type: "account",
+      title: "Welcome to Virtual Prediction Arena",
+      message: "Your account is ready. Add bank or UPI details before placing a withdrawal request.",
+    });
+
     const userData = user.toObject();
 
     delete userData.password;
@@ -219,6 +227,9 @@ export const loginUser = async (req, res) => {
       });
 
     }
+
+    user.lastLogin = new Date();
+    await user.save();
 
     const token = jwt.sign(
 

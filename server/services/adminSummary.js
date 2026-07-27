@@ -8,9 +8,7 @@ export const getAdminSummary = async () => {
 
     try {
 
-        const currentRound = await GameRound.findOne({
-            status: "running"
-        });
+    const currentRound = await GameRound.findOne({ status: { $in: ["running", "waiting_manual"] } });
 
         if (!currentRound) {
 
@@ -50,13 +48,13 @@ export const getAdminSummary = async () => {
 
             totalCollection += bet.amount;
 
-            if (bet.betType === "big") {
+            if (bet.betType === "bigSmall" && bet.betValue === "Big") {
 
                 bigCollection += bet.amount;
 
             }
 
-            else if (bet.betType === "small") {
+            else if (bet.betType === "bigSmall" && bet.betValue === "Small") {
 
                 smallCollection += bet.amount;
 
@@ -117,7 +115,8 @@ export const getAdminSummary = async () => {
 
                 endTime: currentRound.endTime,
 
-                totalCollection
+                totalCollection,
+                scheduledManualResult: currentRound.scheduledManualResult || null,
 
             },
 

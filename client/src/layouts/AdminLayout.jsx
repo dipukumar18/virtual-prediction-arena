@@ -7,7 +7,7 @@ function AdminLayout() {
 
       <AdminSidebar />
 
-      <div className="flex-1 p-8 overflow-y-auto">
+      <div className="min-w-0 flex-1 overflow-y-auto p-5 md:p-8">
         <Outlet />
       </div>
 

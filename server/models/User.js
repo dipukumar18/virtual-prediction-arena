@@ -149,6 +149,12 @@ const userSchema = new mongoose.Schema(
     lastLogin: {
       type: Date,
     },
+
+    preferences: {
+      notificationsEnabled: { type: Boolean, default: true },
+      resultAlerts: { type: Boolean, default: true },
+      transactionAlerts: { type: Boolean, default: true },
+    },
   },
   {
     timestamps: true,

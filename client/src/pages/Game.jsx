@@ -3,12 +3,15 @@ import { useEffect, useState } from "react";
 import GameHeader from "../components/GameHeader";
 import BigSmall from "../components/BigSmall";
 import NumberGrid from "../components/NumberGrid";
+import ColorBet from "../components/ColorBet";
 import BetModal from "../components/BetModal";
 import ResultHistory from "../components/ResultHistory";
 import BetHistory from "../components/BetHistory";
+import WinnerPopup from "../components/WinnerPopup";
 
 import API from "../services/api";
 import socket from "../services/socket";
+import { connectSocket } from "../services/socket";
 
 
 
@@ -23,11 +26,14 @@ function Game() {
   const [selected, setSelected] = useState("");
   const [open, setOpen] = useState(false);
   const [betAmount, setBetAmount] = useState(100);
+  const [winner, setWinner] = useState(null);
+  const [revealedResult, setRevealedResult] = useState(null);
 
   // First Load
   useEffect(() => {
 
     fetchGame();
+    connectSocket();
 
   }, []);
 
@@ -47,15 +53,21 @@ function Game() {
       setPeriod(data.roundId);
       setEndTime(data.endTime);
 
-      fetchWallet();
+    });
 
+    socket.on("walletUpdated", (data) => setWallet(data.wallet));
+
+    socket.on("winner", (data) => {
+      setWallet(data.wallet);
+      setWinner(data);
     });
 
     socket.on("resultDeclared", (data) => {
 
       console.log("Result", data);
 
-      fetchWallet();
+      setRevealedResult(data);
+      window.setTimeout(() => setRevealedResult(null), 4200);
 
     });
 
@@ -64,6 +76,8 @@ function Game() {
       socket.off("connect");
       socket.off("newRound");
       socket.off("resultDeclared");
+      socket.off("walletUpdated");
+      socket.off("winner");
 
     };
 
@@ -98,7 +112,7 @@ function Game() {
 
       const token = localStorage.getItem("token");
 
-      const profile = await API.get("/user/profile", {
+      const profile = await API.get("/wallet", {
 
         headers: {
 
@@ -108,7 +122,7 @@ function Game() {
 
       });
 
-      setWallet(profile.data.user.wallet);
+      setWallet(profile.data.wallet);
 
     } catch (err) {
 
@@ -161,7 +175,19 @@ function Game() {
 
     <div className="min-h-screen bg-slate-950 text-white">
 
-      <div className="max-w-7xl mx-auto px-5 py-8">
+      {revealedResult && (
+        <div className="fixed inset-x-4 top-24 z-40 mx-auto max-w-md animate-[bounce_0.8s_ease-out] rounded-2xl border border-violet-400 bg-slate-900 p-5 text-center shadow-2xl">
+          <p className="text-sm font-bold uppercase tracking-widest text-slate-400">Result declared · {revealedResult.roundId}</p>
+          <div className="mx-auto mt-3 flex h-20 w-20 items-center justify-center rounded-full bg-violet-600 text-5xl font-black">{revealedResult.number}</div>
+          <p className="mt-2 font-bold text-violet-300">{revealedResult.bigSmall}</p>
+        </div>
+      )}
+
+      <WinnerPopup winner={winner} onClose={() => setWinner(null)} />
+
+      <div className="mx-auto max-w-xl px-4 py-5">
+
+        <div className="mb-4 flex items-center justify-between"><div><p className="text-xs font-bold uppercase tracking-[0.18em] text-violet-400">Wingo · 1 minute</p><h1 className="mt-1 text-xl font-black">Prediction Arena</h1></div><div className="rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-bold text-emerald-300">● Live</div></div>
 
         <GameHeader
           wallet={wallet}
@@ -171,6 +197,13 @@ function Game() {
         />
 
         <BigSmall
+          selected={selected}
+          setSelected={setSelected}
+          setOpen={setOpen}
+          seconds={seconds}
+        />
+
+        <ColorBet
           selected={selected}
           setSelected={setSelected}
           setOpen={setOpen}

@@ -2,7 +2,7 @@ import Bet from "../models/Bet.js";
 import User from "../models/User.js";
 import Transaction from "../models/Transaction.js";
 import GameSetting from "../models/GameSetting.js";
-import { getIO } from "../socket.js";
+import { getIO, userRoom } from "../socket.js";
 
 const getColor = (number) => {
 
@@ -38,8 +38,7 @@ export const settleRound = async (round) => {
 
         const resultColor = getColor(resultNumber);
 
-        const resultBigSmall =
-            resultNumber >= 5 ? "Big" : "Small";
+        const resultBigSmall = round.bigSmall || (resultNumber >= 5 ? "Big" : "Small");
 
         const bets = await Bet.find({
 
@@ -210,7 +209,7 @@ export const settleRound = async (round) => {
 
                 // 🔥 Winner Socket Event
 
-                getIO().emit(`win_${user._id}`, {
+                getIO().to(userRoom(user._id)).emit("winner", {
 
                     amount: winAmount,
 
@@ -218,6 +217,14 @@ export const settleRound = async (round) => {
 
                     period: round.roundId,
 
+                });
+
+                getIO().to(userRoom(user._id)).emit("walletUpdated", {
+                    wallet: user.wallet,
+                    totalWin: user.totalWin,
+                    totalLoss: user.totalLoss,
+                    totalBet: user.totalBet,
+                    reason: "win",
                 });
 
             }
@@ -230,9 +237,26 @@ export const settleRound = async (round) => {
 
                 user.totalLoss += bet.amount;
 
+                await Transaction.create({
+                    user: user._id,
+                    type: "loss",
+                    amount: bet.amount,
+                    description: `Loss recorded for round ${round.roundId}`,
+                });
+
             }
 
             await user.save();
+
+            if (!isWinner) {
+                getIO().to(userRoom(user._id)).emit("walletUpdated", {
+                    wallet: user.wallet,
+                    totalWin: user.totalWin,
+                    totalLoss: user.totalLoss,
+                    totalBet: user.totalBet,
+                    reason: "loss",
+                });
+            }
 
             await bet.save();
 

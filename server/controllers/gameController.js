@@ -2,6 +2,8 @@ import GameRound from "../models/GameRound.js";
 import Bet from "../models/Bet.js";
 import User from "../models/User.js";
 import GameSetting from "../models/GameSetting.js";
+import Transaction from "../models/Transaction.js";
+import { getIO, userRoom } from "../socket.js";
 
 export const getCurrentRound = async (req, res) => {
 
@@ -66,8 +68,13 @@ export const placeBet = async (req, res) => {
   try {
 
     const { betType, betValue, amount } = req.body;
+    const numericAmount = Number(amount);
+    const validBet =
+      (betType === "number" && /^[0-9]$/.test(String(betValue))) ||
+      (betType === "bigSmall" && ["Big", "Small"].includes(betValue)) ||
+      (betType === "color" && ["Green", "Red", "Violet"].includes(betValue));
 
-    if (!betType || betValue === undefined || !amount) {
+    if (!validBet || !Number.isFinite(numericAmount) || numericAmount < 2) {
 
       return res.status(400).json({
         success: false,
@@ -117,7 +124,7 @@ export const placeBet = async (req, res) => {
 
     }
 
-    if (user.wallet < amount) {
+    if (user.wallet < numericAmount) {
 
       return res.status(400).json({
         success: false,
@@ -126,11 +133,18 @@ export const placeBet = async (req, res) => {
 
     }
 
-    user.wallet -= amount;
+    user.wallet -= numericAmount;
 
-    user.totalBet += 1;
+    user.totalBet += numericAmount;
 
     await user.save();
+
+    await Transaction.create({
+      user: user._id,
+      type: "bet",
+      amount: numericAmount,
+      description: `Bet placed on ${betType} (${betValue})`,
+    });
 
     const bet = await Bet.create({
 
@@ -144,13 +158,21 @@ export const placeBet = async (req, res) => {
 
       betValue,
 
-      amount,
+      amount: numericAmount,
 
     });
 
-    round.totalBetAmount += amount;
+    round.totalBetAmount += numericAmount;
 
     await round.save();
+
+    getIO().to(userRoom(user._id)).emit("walletUpdated", {
+      wallet: user.wallet,
+      totalWin: user.totalWin,
+      totalLoss: user.totalLoss,
+      totalBet: user.totalBet,
+      reason: "bet",
+    });
 
     return res.status(201).json({
 

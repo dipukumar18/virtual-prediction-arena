@@ -2,6 +2,8 @@ import dotenv from "dotenv";
 import http from "http";
 import { Server } from "socket.io";
 import { setIO } from "./socket.js";
+import jwt from "jsonwebtoken";
+import { userRoom } from "./socket.js";
 
 import app from "./app.js";
 import connectDB from "./database/connectDB.js";
@@ -22,7 +24,21 @@ export const io = new Server(server, {
   },
 });
 setIO(io);
+io.use((socket, next) => {
+  try {
+    const token = socket.handshake.auth?.token;
+    if (!token) return next(new Error("Authentication required"));
+
+    socket.user = jwt.verify(token, process.env.JWT_SECRET);
+    next();
+  } catch {
+    next(new Error("Invalid token"));
+  }
+});
+
 io.on("connection", (socket) => {
+
+  socket.join(userRoom(socket.user.id));
 
   console.log("🟢 User Connected :", socket.id);
 
